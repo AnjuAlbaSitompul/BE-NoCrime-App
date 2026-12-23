@@ -9,7 +9,8 @@ const userValidationRequest = Joi.object({
 const loginUserValidation = Joi.object({
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required(),
-  expoToken: Joi.string().optional()
+  expoToken: Joi.string().allow(null, "").optional(),
+  token: Joi.string().allow(null, "").optional(),
 });
 
 export { userValidationRequest, loginUserValidation };

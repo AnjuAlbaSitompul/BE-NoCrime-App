@@ -49,7 +49,7 @@ const addReport = async (request) => {
       },
     });
 
-    const token = getToken.map((item) => item.token);
+    const token = getToken.map((item) => item.token).filter(Boolean);
     await sendNotification(token, {
       body: "Ada laporan baru",
       title: "Laporan Baru",
@@ -152,7 +152,7 @@ const updateReport = async (request) => {
       },
     });
 
-    const token = getToken.map((item) => item.token);
+    const token = getToken.map((item) => item.token).filter(Boolean);
     await sendNotification(token, {
       body: "Harap Berlindung Ke Tempat Yang Aman Dan Jauhi Tempat Tersebut",
       title: "Laporan Diverifikasi",

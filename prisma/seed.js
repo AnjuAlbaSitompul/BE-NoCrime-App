@@ -1,4 +1,5 @@
 import pkg from "@prisma/client";
+import bcrypt from "bcrypt";
 const { PrismaClient } = pkg;
 
 const prisma = new PrismaClient();
@@ -25,15 +26,29 @@ function getRandomLocationWithinRadius(centerLat, centerLon, radiusInMeters) {
 async function main() {
   console.log('Memulai proses seeding data laporan kriminal...');
 
-  // 1. Buat Dummy User untuk Relasi Report
+  // 1. Buat User Admin & User Biasa
+  const adminPassword = await bcrypt.hash('admin123', 10);
+  const userPassword = await bcrypt.hash('user123', 10);
+
   const dummyUser = await prisma.user.upsert({
     where: { email: 'admin@tanjungbalai.go.id' },
-    update: {},
+    update: { name: 'Admin Polsek', password: adminPassword, role: 'ADMIN' },
     create: {
       email: 'admin@tanjungbalai.go.id',
       name: 'Admin Polsek',
-      password: 'hashedpassword123',
+      password: adminPassword,
       role: 'ADMIN',
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: 'user@tanjungbalai.go.id' },
+    update: { name: 'User Biasa', password: userPassword, role: 'USER' },
+    create: {
+      email: 'user@tanjungbalai.go.id',
+      name: 'User Biasa',
+      password: userPassword,
+      role: 'USER',
     },
   });
 
@@ -60,10 +75,25 @@ async function main() {
 
   const commonTypes = [typePencurian, typeKekerasan];
 
-  // 3. Ambil data Kecamatan dari Database
+  // 3. Buat data Kecamatan jika belum ada, lalu ambil dari Database
+  if ((await prisma.subdistrict.count()) === 0) {
+    await prisma.subdistrict.createMany({
+      data: [
+        { name: 'Datuk Bandar', latitude: 2.94422, longitude: 99.77902, radius: 3000 },
+        { name: 'Datuk Bandar Timur', latitude: 2.94383, longitude: 99.82365, radius: 3000 },
+        { name: 'Tanjungbalai Selatan', latitude: 2.9613, longitude: 99.79855, radius: 1000 },
+        { name: 'Tanjungbalai Utara', latitude: 2.9708, longitude: 99.79977, radius: 500 },
+        { name: 'Sei Tualang Raso', latitude: 2.98855, longitude: 99.7846, radius: 2500 },
+        { name: 'Teluk Nibung', latitude: 3.00809, longitude: 99.80691, radius: 3000 },
+      ],
+    });
+  }
   const subdistricts = await prisma.subdistrict.findMany();
-  if (subdistricts.length === 0) {
-    throw new Error('Data kecamatan kosong! Harap jalankan seeder kecamatan terlebih dahulu.');
+
+  const existingReports = await prisma.report.count();
+  if (existingReports > 0) {
+    console.log(`Lewati generate laporan: sudah ada ${existingReports} data report.`);
+    return;
   }
 
   // 4. Mapping Jumlah Data Kriminal per Kecamatan
@@ -95,7 +125,8 @@ async function main() {
         subdistrictId: sub.id,
         latitude: randomLocation.latitude,
         longitude: randomLocation.longitude,
-        status: Math.random() > 0.5,
+        // Data kejaksaan = kasus terverifikasi, jadi semua ikut dihitung K-Means
+        status: true,
       });
     }
   }

@@ -80,17 +80,26 @@ const loginUser = async (request) => {
 
   const { accessToken, refreshToken } = tokenHandler({ id: user.id });
 
-  const [session, notificationToken] = await prismaClient.$transaction([
+  const expoToken = login.expoToken || login.token || null;
+
+  const operations = [
     prismaClient.session.create({
       data: { userId: user.id, token: refreshToken },
       select: {
         User: { select: { id: true, email: true, role: true, name: true } },
       },
     }),
-    prismaClient.notificationToken.create({
-      data: { userId: user.id, token: login.expoToken || "" },
-    }),
-  ]);
+  ];
+
+  if (expoToken) {
+    operations.push(
+      prismaClient.notificationToken.create({
+        data: { userId: user.id, token: expoToken },
+      })
+    );
+  }
+
+  const [session] = await prismaClient.$transaction(operations);
 
   return {
     user: session.User,
